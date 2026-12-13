@@ -205,8 +205,11 @@ var PdfViewer = (function () {
       canvas.style.width = vp.width + 'px';
       canvas.style.height = vp.height + 'px';
       var ctx = canvas.getContext('2d');
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      page.render({ canvasContext: ctx, viewport: vp }).promise.then(function () {
+      page.render({
+        canvasContext: ctx,
+        viewport: vp,
+        transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null
+      }).promise.then(function () {
         paintAnns(num, vp);
       });
 
