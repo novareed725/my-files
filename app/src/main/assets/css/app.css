@@ -362,9 +362,9 @@ body.theme-light .fab { background: linear-gradient(160deg, #5B7BFF, #4F46E5); c
 body.theme-light .vtop { background: rgba(255,255,255,0.92); }
 .vtitle-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .vtitle { font-size: 15.5px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.vsub { font-size: 11.5px; color: var(--muted); }
+.vsub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .vbtn {
-  width: 44px; height: 44px; border-radius: 15px;
+  width: 42px; height: 42px; border-radius: 14px;
   background: var(--card); border: 1px solid var(--line);
   display: flex; align-items: center; justify-content: center;
   color: var(--text); flex: none;
@@ -418,11 +418,11 @@ body.theme-light .pdf-stage { background: #E7EAF4; }
 }
 
 .pdf-rail {
-  position: absolute; left: 10px; bottom: 150px;
-  display: flex; flex-direction: column; gap: 10px; z-index: 15;
+  position: absolute; left: 10px; bottom: 165px;
+  display: flex; flex-direction: column; gap: 8px; z-index: 15;
 }
 .rail-btn {
-  width: 50px; height: 50px; border-radius: 16px;
+  width: 46px; height: 46px; border-radius: 15px;
   background: var(--card); border: 1px solid var(--line);
   display: flex; align-items: center; justify-content: center;
   color: var(--text); box-shadow: var(--shadow);
@@ -453,9 +453,10 @@ body.theme-light .pdf-bottom { background: rgba(255,255,255,0.94); }
 .thumbs { display: flex; gap: 8px; overflow-x: auto; flex: 1; }
 .thumbs::-webkit-scrollbar { display: none; }
 .thumb {
-  flex: none; width: 42px; height: 54px; border-radius: 8px;
-  background: #fff; border: 2px solid transparent; opacity: .55;
+  flex: none; width: 44px; height: 58px; border-radius: 8px;
+  background: #fff; border: 2px solid transparent; opacity: .6; overflow: hidden;
 }
+.thumb canvas { width: 100%; height: 100%; display: block; }
 .thumb.on { border-color: var(--accent); opacity: 1; }
 body.theme-light .thumb.on { border-color: #4F46E5; }
 

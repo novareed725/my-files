@@ -65,7 +65,9 @@ var PdfViewer = (function () {
       '<div class="loading" id="pdf-loading"><div class="spinner"></div><div>بفتح الملف...</div></div>';
 
     var src = source(file);
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://malaffi.local/assets/lib/pdf.worker.min.js';
+    var tag = document.querySelector('script[src*="pdf.min.js"]');
+    var base = tag ? tag.src.replace('pdf.min.js', '') : (location.origin + '/assets/lib/');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js';
     var task = src.data ? pdfjsLib.getDocument({ data: src.data, isEvalSupported: false })
       : pdfjsLib.getDocument({ url: src.url, isEvalSupported: false });
 
@@ -85,6 +87,8 @@ var PdfViewer = (function () {
       var ld = document.getElementById('pdf-loading');
       if (ld) ld.remove();
       updateSub();
+      var chip0 = document.getElementById('pagechip');
+      if (chip0) chip0.textContent = '1 / ' + doc.numPages;
       buildThumbs();
       setupObserver();
       renderPage(1);
@@ -136,10 +140,27 @@ var PdfViewer = (function () {
     var t = document.getElementById('thumbs');
     if (!t || !pdf) return;
     var html = '';
-    for (var i = 1; i <= Math.min(pdf.numPages, 40); i++) {
-      html += '<div class="thumb' + (i === 1 ? ' on' : '') + '" id="th' + i + '" onclick="PdfViewer.jump(' + i + ')"></div>';
+    var max = Math.min(pdf.numPages, 30);
+    for (var i = 1; i <= max; i++) {
+      html += '<div class="thumb' + (i === 1 ? ' on' : '') + '" id="th' + i + '" onclick="PdfViewer.jump(' + i + ')">' +
+        '<canvas id="thc' + i + '"></canvas></div>';
     }
     t.innerHTML = html;
+    for (var k = 1; k <= Math.min(max, 12); k++) {
+      (function (n) {
+        pdf.getPage(n).then(function (page) {
+          var vp = page.getViewport({ scale: 0.16 });
+          var c = document.getElementById('thc' + n);
+          if (!c) return;
+          c.width = Math.floor(vp.width);
+          c.height = Math.floor(vp.height);
+          var ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, c.width, c.height);
+          page.render({ canvasContext: ctx, viewport: vp }).promise.catch(function () { });
+        }).catch(function () { });
+      })(k);
+    }
   }
 
   function setupObserver() {
