@@ -287,6 +287,47 @@ var App = (function () {
     render();
   }
 
+  var LINK_RE = /(https?:\/\/[^\s<>"]+|www\.[^\s<>"]+|[\w.+-]+@[\w-]+\.[\w.]{2,}|\+?\d[\d\s\-()]{6,}\d)/g;
+  var LINK_TEST = /(https?:\/\/|www\.|[\w.+-]+@[\w-]+\.[\w.]{2,}|\+?\d[\d\s\-()]{6,}\d)/;
+
+  function openTarget(href) {
+    var h = String(href || '').trim();
+    if (!h) return;
+    if (/^https?:\/\//i.test(h) || /^mailto:/i.test(h) || /^tel:/i.test(h)) { Native.openUrl(h); return; }
+    if (/^www\./i.test(h)) { Native.openUrl('https://' + h); return; }
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(h)) { Native.openUrl('mailto:' + h); return; }
+    var tel = h.replace(/[^\d+]/g, '');
+    if (tel.replace(/\D/g, '').length >= 7) { Native.openUrl('tel:' + tel); return; }
+    Native.openUrl('https://' + h);
+  }
+
+  function linkify(rootEl) {
+    if (!rootEl) return;
+    var walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null);
+    var nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function (node) {
+      var text = node.nodeValue;
+      if (!text || !LINK_TEST.test(text)) return;
+      if (node.parentNode && node.parentNode.className === 'doc-link') return;
+      var frag = document.createDocumentFragment();
+      var last = 0, m;
+      LINK_RE.lastIndex = 0;
+      while ((m = LINK_RE.exec(text))) {
+        if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        var a = document.createElement('a');
+        a.className = 'doc-link';
+        a.textContent = m[0];
+        a.setAttribute('data-href', m[0]);
+        a.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); openTarget(this.getAttribute('data-href')); };
+        frag.appendChild(a);
+        last = m.index + m[0].length;
+      }
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      node.parentNode.replaceChild(frag, node);
+    });
+  }
+
   function toast(msg) {
     var t = $('#toast');
     t.textContent = msg;
@@ -311,6 +352,7 @@ var App = (function () {
       '<div class="sheet-item" onclick="App.closeSheet();App.pickFile()"><div class="si">' + ico('open') + '</div>افتح ملف من الجهاز</div>' +
       '<div class="sheet-item" onclick="App.closeSheet();App.newDoc()"><div class="si">' + ico('word') + '</div>صفحة وورد جديدة</div>' +
       '<div class="sheet-item" onclick="App.closeSheet();App.startMerge()"><div class="si">' + ico('merge') + '</div>دمج ملفات PDF</div>' +
+      '<div class="sheet-item" onclick="App.closeSheet();App.rescan()"><div class="si">' + ico('open') + '</div>افحص ملفات الجهاز من تاني</div>' +
       '<div class="sheet-item" onclick="App.closeSheet();App.go(\'settings\')"><div class="si">' + ico('settings') + '</div>الإعدادات</div>');
   }
 
@@ -551,7 +593,46 @@ var App = (function () {
         openObj(obj);
       }
     } catch (e) { }
+    setTimeout(maybeScan, 700);
   }
+
+  /* ---------- استيراد تلقائي لملفات الجهاز ---------- */
+  function maybeScan() {
+    try {
+      if (localStorage.getItem('malaffi.scanned') === '1') return;
+      if (!window.Native || !Native.startScan) return;
+      Native.startScan();
+    } catch (e) { }
+  }
+
+  function rescan() {
+    try {
+      localStorage.removeItem('malaffi.scanned');
+      if (!window.Native || !Native.startScan) { toast('الفحص متاح على الموبايل بس'); return; }
+      toast('بفحص ملفات الجهاز...');
+      Native.startScan();
+    } catch (e) { toast('مش قادر أفحص الجهاز'); }
+  }
+
+  window.__scanResult = function (payload) {
+    var list = [];
+    try { list = typeof payload === 'string' ? JSON.parse(payload) : payload; } catch (e) { list = []; }
+    localStorage.setItem('malaffi.scanned', '1');
+    if (!list || !list.length) { toast('مفيش ملفات PDF أو Word على الجهاز'); return; }
+    var known = {};
+    state.recents.forEach(function (f) { known[f.uri] = 1; });
+    var added = 0;
+    list.forEach(function (f) {
+      if (!f || !f.uri || known[f.uri]) return;
+      known[f.uri] = 1;
+      state.recents.push({ uri: f.uri, name: f.name, size: f.size, mime: f.mime, at: f.at || Date.now() });
+      added++;
+    });
+    state.recents.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    save();
+    render();
+    toast(added ? ('تم استيراد ' + added + ' ملف من جهازك') : 'كل ملفات الجهاز موجودة بالفعل');
+  };
 
   window.__ready = function () {
     try {
@@ -573,6 +654,7 @@ var App = (function () {
   return {
     init: init, go: go, render: render, toast: toast,
     openSheet: openSheet, closeSheet: closeSheet, mainMenu: mainMenu, newSheet: newSheet,
+    openTarget: openTarget, linkify: linkify, rescan: rescan, LINK_RE: LINK_RE,
     fileMenu: fileMenu, toggleFav: toggleFav, removeFrom: removeFrom,
     openRecent: openRecent, openFav: openFav, openLib: openLib, openLibPath: openLibPath,
     openFolder: openFolder, upFolder: upFolder, newFolder: newFolder, createFolder: createFolder,

@@ -64,6 +64,8 @@ var DocViewer = (function () {
       var html = res.value || '<p style="color:#64748B">المستند فاضي أو مش مدعوم.</p>';
       stage.innerHTML = '<div class="paper" id="paper" dir="auto">' + html + '</div>';
       var paper = document.getElementById('paper');
+      try { App.linkify(paper); } catch (e) { }
+      attachDocGestures(stage);
       paper.addEventListener('click', function (ev) {
         var a = ev.target.closest ? ev.target.closest('a') : null;
         if (!a) return;
@@ -86,6 +88,43 @@ var DocViewer = (function () {
     }).catch(function (e) {
       document.getElementById('docstage').innerHTML = '<div class="empty"><b>مش قادر أفتح المستند</b>' +
         App.esc(String(e && e.message || e)) + '<br>لو الملف .doc قديم (مش docx) حوّله لـdocx من الوورد.</div>';
+    });
+  }
+
+  function attachDocGestures(stage) {
+    if (!stage || stage.__docg) return;
+    stage.__docg = true;
+    var startDist = 0, startZoom = 1, z = 1;
+    function dist(t) {
+      var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+    stage.addEventListener('touchstart', function (e) {
+      if (e.touches.length === 2) { startDist = dist(e.touches); startZoom = z; }
+    }, { passive: true });
+    stage.addEventListener('touchmove', function (e) {
+      if (e.touches.length === 2 && startDist > 0) {
+        var f = dist(e.touches) / startDist;
+        var nz = Math.max(0.8, Math.min(3.5, startZoom * f));
+        if (Math.abs(nz - z) > 0.01) { z = nz; stage.style.zoom = z; e.preventDefault(); }
+      }
+    }, { passive: false });
+    stage.addEventListener('touchend', function (e) {
+      if (e.touches.length < 2) startDist = 0;
+    }, { passive: true });
+    var sx = 0, sy = 0, moved = false;
+    stage.addEventListener('pointerdown', function (e) { sx = e.clientX; sy = e.clientY; moved = false; }, { passive: true });
+    stage.addEventListener('pointermove', function (e) {
+      if (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8) moved = true;
+    }, { passive: true });
+    stage.addEventListener('pointerup', function (e) {
+      if (moved) return;
+      var t = e.target;
+      if (t && t.closest && (t.closest('a') || t.closest('.doc-link'))) return;
+      var v = document.getElementById('viewer-root');
+      if (!v) return;
+      var on = v.classList.toggle('immersive');
+      if (on) App.toast('دوس تاني عشان ترجّع القوائم');
     });
   }
 
@@ -194,6 +233,7 @@ var DocViewer = (function () {
 
   return {
     mount: mount, close: close, share: share, fav: fav, search: search, doSearch: doSearch,
+    attachDocGestures: attachDocGestures,
     showSheet: showSheet,
     get: function () { return cur; }
   };

@@ -53,17 +53,18 @@ var PdfViewer = (function () {
       '<div class="pdf-rail">' +
       '<div class="rail-btn" id="t-hl" onclick="PdfViewer.setMode(\'highlight\')" title="تظليل">' + App.ico('highlighter') + '</div>' +
       '<div class="rail-btn" id="t-pen" onclick="PdfViewer.setMode(\'pen\')" title="قلم">' + App.ico('pen') + '</div>' +
-      '<div class="rail-btn" id="t-note" onclick="PdfViewer.setMode(\'note\')" title="ملاحظة">' + App.ico('note') + '</div>' +
+      '<div class="rail-btn" onclick="PdfViewer.notesList()" title="الملاحظات">' + App.ico('note') + '</div>' +
       '<div class="rail-btn" onclick="PdfViewer.askSearch()" title="بحث">' + App.ico('find') + '</div>' +
       '<div class="rail-btn" onclick="PdfViewer.pageTools()" title="صفحات">' + App.ico('grid') + '</div>' +
       '</div>' +
       '<div class="pdf-bottom">' +
-      '<div class="zoom-btn" onclick="PdfViewer.zoom(1)">' + App.ico('plus') + '</div>' +
-      '<div class="zoom-btn" onclick="PdfViewer.zoom(-1)">' + App.ico('minus') + '</div>' +
       '<div class="page-chip" id="pagechip">1 / 1</div>' +
       '<div class="thumbs" id="thumbs"></div>' +
       '</div>' +
       '<div class="loading" id="pdf-loading"><div class="spinner"></div><div>بفتح الملف...</div></div>';
+
+    attachPinch(document.getElementById('stage'));
+    attachStageGestures(document.getElementById('stage'));
 
     var src = source(file);
     var tag = document.querySelector('script[src*="pdf.min.js"]');
@@ -256,9 +257,22 @@ var PdfViewer = (function () {
           'font-size:' + fontHeight.toFixed(2) + 'px;font-family:sans-serif;' +
           (angle ? 'transform:rotate(' + angle + 'rad);' : '');
         var w = item.width ? 'width:' + (item.width * vp.scale).toFixed(2) + 'px;' : '';
-        html += '<span data-i="' + idx + '" style="' + style + w + '">' + App.esc(item.str) + '</span>';
+        var raw = item.str;
+        var hit = raw.match(App.LINK_RE);
+        var attrs = '';
+        if (hit && hit[0] && hit[0].trim().length > 3) {
+          attrs = ' class="lnk" data-href="' + App.esc(hit[0].trim()).replace(/"/g, '&quot;') + '"';
+        }
+        html += '<span data-i="' + idx + '"' + attrs + ' style="' + style + w + '">' + App.esc(raw) + '</span>';
       });
       box.innerHTML = html;
+      box.onclick = function (ev) {
+        var t = ev.target;
+        var href = t && t.getAttribute ? t.getAttribute('data-href') : null;
+        if (!href) return;
+        ev.stopPropagation();
+        App.openTarget(href);
+      };
       if (searchTerm) applySearch(num);
     }).catch(function () { });
   }
@@ -304,34 +318,85 @@ var PdfViewer = (function () {
   function attachPen(num, vp) {
     var el = document.getElementById('pg' + num);
     if (!el) return;
-    el.onclick = function (ev) {
-      if (mode === 'note') {
-        var r = el.getBoundingClientRect();
-        var x = (ev.clientX - r.left) / r.width;
-        var y = (ev.clientY - r.top) / r.height;
-        askNote(num, x, y);
-      }
-    };
+    var lpTimer = null, sx = 0, sy = 0, moved = false, longFired = false;
+
+    function isInteractive(t) {
+      if (!t || !t.classList) return false;
+      return t.classList.contains('lnk') || t.classList.contains('pdf-link') ||
+        t.classList.contains('note-dot') || t.tagName === 'A' || t.tagName === 'IMG';
+    }
+    function cancelLp() { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }
+
     el.onpointerdown = function (ev) {
-      if (mode !== 'pen') return;
-      ev.preventDefault();
-      var r = el.getBoundingClientRect();
-      var pts = [{ x: (ev.clientX - r.left) / r.width, y: (ev.clientY - r.top) / r.height }];
-      var stroke = { pts: pts, color: '#4F6BFF', w: 0.004 };
-      ann(num).strokes.push(stroke);
-      function move(e2) {
-        pts.push({ x: (e2.clientX - r.left) / r.width, y: (e2.clientY - r.top) / r.height });
-        paintAnns(num, vp);
+      if (mode === 'pen') {
+        ev.preventDefault();
+        var r0 = el.getBoundingClientRect();
+        var pts = [{ x: (ev.clientX - r0.left) / r0.width, y: (ev.clientY - r0.top) / r0.height }];
+        var stroke = { pts: pts, color: '#4F6BFF', w: 0.004 };
+        ann(num).strokes.push(stroke);
+        function move(e2) {
+          pts.push({ x: (e2.clientX - r0.left) / r0.width, y: (e2.clientY - r0.top) / r0.height });
+          paintAnns(num, vp);
+        }
+        function up() {
+          el.removeEventListener('pointermove', move);
+          el.removeEventListener('pointerup', up);
+          el.removeEventListener('pointercancel', up);
+        }
+        el.addEventListener('pointermove', move);
+        el.addEventListener('pointerup', up);
+        el.addEventListener('pointercancel', up);
+        return;
       }
-      function up() {
-        el.removeEventListener('pointermove', move);
-        el.removeEventListener('pointerup', up);
-        el.removeEventListener('pointercancel', up);
-      }
-      el.addEventListener('pointermove', move);
-      el.addEventListener('pointerup', up);
-      el.addEventListener('pointercancel', up);
+      if (isInteractive(ev.target)) return;
+      moved = false; longFired = false;
+      sx = ev.clientX; sy = ev.clientY;
+      cancelLp();
+      var cx = ev.clientX, cy = ev.clientY;
+      lpTimer = setTimeout(function () {
+        lpTimer = null;
+        if (moved) return;
+        longFired = true;
+        var r = el.getBoundingClientRect();
+        askNote(num, (cx - r.left) / r.width, (cy - r.top) / r.height);
+      }, 480);
     };
+
+    el.onpointermove = function (ev) {
+      if (mode === 'pen') return;
+      if (Math.abs(ev.clientX - sx) > 8 || Math.abs(ev.clientY - sy) > 8) { moved = true; cancelLp(); }
+    };
+
+    el.onpointerup = function (ev) {
+      cancelLp();
+      if (mode === 'pen' || longFired || moved) { longFired = false; moved = false; return; }
+      if (isInteractive(ev.target)) return;
+      toggleChrome();
+    };
+
+    el.onpointercancel = function () { cancelLp(); moved = false; longFired = false; };
+  }
+
+  function attachStageGestures(stage) {
+    if (!stage || stage.__stageg) return;
+    stage.__stageg = true;
+    var sx = 0, sy = 0, moved = false;
+    stage.addEventListener('pointerdown', function (e) { sx = e.clientX; sy = e.clientY; moved = false; }, { passive: true });
+    stage.addEventListener('pointermove', function (e) {
+      if (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8) moved = true;
+    }, { passive: true });
+    stage.addEventListener('pointerup', function (e) {
+      if (moved) return;
+      if (e.target !== stage) return;
+      toggleChrome();
+    });
+  }
+
+  function toggleChrome() {
+    var v = document.getElementById('viewer-root');
+    if (!v) return;
+    var on = v.classList.toggle('immersive');
+    if (on) App.toast('دوس تاني عشان ترجّع القوائم');
   }
 
   function paintAnns(num, vp) {
@@ -358,7 +423,7 @@ var PdfViewer = (function () {
 
   function setMode(m) {
     mode = (mode === m) ? 'read' : m;
-    ['hl', 'pen', 'note'].forEach(function (k) {
+    ['hl', 'pen'].forEach(function (k) {
       var el = document.getElementById('t-' + k);
       if (!el) return;
       var want = (k === 'hl' ? 'highlight' : k) === mode;
@@ -512,6 +577,63 @@ var PdfViewer = (function () {
     }
   }
 
+  function attachPinch(stage) {
+    if (!stage || stage.__pinch) return;
+    stage.__pinch = true;
+    var startDist = 0, startZoom = 1, z = 1;
+    function dist(t) {
+      var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+    stage.addEventListener('touchstart', function (e) {
+      if (e.touches.length === 2) { startDist = dist(e.touches); startZoom = z; }
+    }, { passive: true });
+    stage.addEventListener('touchmove', function (e) {
+      if (e.touches.length === 2 && startDist > 0) {
+        var f = dist(e.touches) / startDist;
+        var nz = Math.max(0.8, Math.min(3.5, startZoom * f));
+        if (Math.abs(nz - z) > 0.01) {
+          z = nz;
+          stage.style.zoom = z;
+          e.preventDefault();
+        }
+      }
+    }, { passive: false });
+    stage.addEventListener('touchend', function (e) {
+      if (e.touches.length < 2) startDist = 0;
+    }, { passive: true });
+  }
+
+  function notesList() {
+    var html = '<div class="sheet-title">الملاحظات</div>';
+    var total = 0;
+    Object.keys(anns).forEach(function (p) {
+      (anns[p].notes || []).forEach(function (n, i) {
+        total++;
+        html += '<div class="note-row">' +
+          '<div class="note-body"><div class="note-pg">صفحة ' + p + '</div><div class="note-txt">' + App.esc(n.text) + '</div></div>' +
+          '<div class="note-del" onclick="PdfViewer.delNote(' + p + ',' + i + ');PdfViewer.notesList()">' + App.ico('trash') + '</div>' +
+          '</div>';
+      });
+    });
+    if (!total) {
+      html += '<div class="sheet-item" onclick="App.closeSheet()"><div class="si">' + App.ico('note') + '</div>مفيش ملاحظات — دوس على أيقونة الملاحظة وبعدين المس مكان على الصفحة</div>';
+    } else {
+      html += '<div class="sheet-item danger" onclick="PdfViewer.clearNotes()"><div class="si">' + App.ico('trash') + '</div>امسح كل الملاحظات</div>';
+    }
+    App.openSheet(html);
+  }
+
+  function clearNotes() {
+    Object.keys(anns).forEach(function (p) {
+      anns[p].notes = [];
+      var el = document.getElementById('ann' + p);
+      if (el && pages[p]) paintAnns(p, pages[p]);
+    });
+    App.closeSheet();
+    App.toast('اتمسحت كل الملاحظات');
+  }
+
   function zoom(dir) {
     scale = Math.max(0.6, Math.min(3, scale + dir * 0.25));
     var keep = currentPage;
@@ -542,7 +664,7 @@ var PdfViewer = (function () {
   return {
     mount: mount, close: close, setMode: setMode, linkClick: linkClick,
     askSearch: askSearch, doSearch: doSearch, applyHighlight: applyHighlight,
-    addNote: addNote, showNote: showNote, delNote: delNote,
+    addNote: addNote, showNote: showNote, delNote: delNote, notesList: notesList, clearNotes: clearNotes, toggleChrome: toggleChrome,
     jump: jump, zoom: zoom, pageTools: pageTools, fav: fav, share: share,
     saveAnnotated: saveAnnotated,
     get: function () { return cur; },

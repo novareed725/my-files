@@ -47,6 +47,13 @@
     App.render();
   } else if (s === 'editor') {
     Editor.newDoc();
+  } else if (s === 'linkpdf') {
+    App.state.current = {
+      kind: 'pdf', name: 'اتصال تجريبي.pdf',
+      demoUrl: 'sample2.pdf', uri: 'demo:linkpdf', size: 2480, mime: 'application/pdf'
+    };
+    App.state.screen = 'viewer';
+    App.render();
   } else if (s === 'files') {
     App.state.screen = 'files';
     App.render();

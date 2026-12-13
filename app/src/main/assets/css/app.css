@@ -418,9 +418,12 @@ body.theme-light .pdf-stage { background: #E7EAF4; }
   color: transparent; cursor: text;
 }
 .pdf-text ::selection { background: rgba(198,255,61,0.55); }
-.pdf-links { position: absolute; inset: 0; }
+.pdf-links { position: absolute; inset: 0; pointer-events: none; }
+.pdf-anns { position: absolute; inset: 0; pointer-events: none; }
+.pdf-anns > .note-dot { pointer-events: auto; }
+.pen-svg { pointer-events: none; }
 .pdf-link {
-  position: absolute;
+  position: absolute; pointer-events: auto;
   border-radius: 3px;
   background: rgba(79,107,255,0.0);
 }
@@ -586,3 +589,29 @@ body.theme-dark .pill.on { background: var(--lime); color: #0A0B10; }
 .search-hit { background: rgba(198,255,61,0.45); color: #111; border-radius: 2px; }
 
 .small-note { font-size: 11.5px; color: var(--muted); text-align: center; padding: 6px 20px 0 20px; line-height: 1.7; }
+
+/* ---------- روابط قابلة للضغط جوه المستندات ---------- */
+.pdf-text span.lnk { pointer-events: auto; cursor: pointer; background: rgba(79, 107, 255, 0.16); border-radius: 3px; }
+.pdf-text span.lnk::after { content: ''; position: absolute; left: -3px; right: -3px; top: -7px; bottom: -7px; }
+.pdf-text span.lnk:active { background: rgba(79, 107, 255, 0.34); }
+.paper a, .paper a.doc-link { color: #2563EB; text-decoration: underline; word-break: break-all; }
+body.theme-dark .paper a, body.theme-dark .paper a.doc-link { color: #7EA2FF; }
+
+/* ---------- شيت الملاحظات ---------- */
+.note-row {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 12px; margin-bottom: 8px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--card);
+}
+.note-body { flex: 1; min-width: 0; text-align: right; }
+.note-pg { font-size: 10.5px; color: var(--muted); margin-bottom: 3px; }
+.note-txt { font-size: 13px; line-height: 1.55; word-break: break-word; }
+.note-del { flex: none; color: #F43F5E; padding: 6px; display: flex; align-items: center; }
+.note-del svg { width: 16px; height: 16px; }
+
+/* ---------- وضع القراءة بملء الشاشة ---------- */
+#viewer-root.immersive .vtop,
+#viewer-root.immersive .pdf-rail,
+#viewer-root.immersive .pdf-bottom { display: none; }
+#viewer-root.immersive .pdf-stage { padding: 10px 8px 10px 8px; }
+#viewer-root.immersive .doc-stage { padding: 10px 8px 10px 8px; }

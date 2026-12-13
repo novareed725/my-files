@@ -2,15 +2,20 @@ package com.novareed.malaffi;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ContentUris;
 import android.content.ContentValues;
+import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Color;
+import android.Manifest;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.view.View;
@@ -48,6 +53,7 @@ public class MainActivity extends Activity {
     private final Map<String, Uri> tokens = new HashMap<>();
     private final Map<String, String> tokenNames = new HashMap<>();
     private String pendingUri = null;
+    private boolean pendingScan = false;
     private SharedPreferences prefs;
 
     @Override
@@ -105,6 +111,7 @@ public class MainActivity extends Activity {
         applyBars(!"light".equals(prefs.getString("theme", "dark")));
         web.loadUrl("https://" + HOST + "/assets/index.html");
         handleIntent(getIntent());
+        ensureStorage();
     }
 
     @Override
@@ -282,6 +289,138 @@ public class MainActivity extends Activity {
         return size;
     }
 
+    /* ---------- صلاحيات الملفات والاستيراد التلقائي ---------- */
+
+    private boolean hasStorage() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            return Environment.isExternalStorageManager();
+        }
+        return checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void ensureStorage() {
+        if (hasStorage()) return;
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                i.setData(Uri.parse("package:" + getPackageName()));
+                startActivity(i);
+            } else if (Build.VERSION.SDK_INT >= 23) {
+                requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, 2001);
+            }
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (pendingScan && hasStorage()) {
+            pendingScan = false;
+            doScan();
+        }
+    }
+
+    private void requestScan() {
+        if (!hasStorage()) {
+            pendingScan = true;
+            ensureStorage();
+            return;
+        }
+        doScan();
+    }
+
+    private void doScan() {
+        new Thread(new Runnable() {
+            public void run() {
+                final String payload = scanDocuments();
+                eval("window.__scanResult && window.__scanResult(" + JSONObject.quote(payload) + ");");
+            }
+        }).start();
+    }
+
+    private String scanDocuments() {
+        JSONArray arr = new JSONArray();
+        java.util.HashSet<String> seen = new java.util.HashSet<>();
+        try {
+            Uri files = MediaStore.Files.getContentUri("external");
+            String[] proj = {
+                    MediaStore.Files.FileColumns._ID,
+                    MediaStore.Files.FileColumns.DISPLAY_NAME,
+                    MediaStore.Files.FileColumns.SIZE,
+                    MediaStore.Files.FileColumns.DATE_MODIFIED
+            };
+            String col = MediaStore.Files.FileColumns.DISPLAY_NAME;
+            String sel = "(LOWER(" + col + ") LIKE '%.pdf' OR LOWER(" + col + ") LIKE '%.doc' OR LOWER(" + col + ") LIKE '%.docx')";
+            Cursor cur = getContentResolver().query(files, proj, sel, null,
+                    MediaStore.Files.FileColumns.DATE_MODIFIED + " DESC");
+            if (cur != null) {
+                while (cur.moveToNext() && arr.length() < 500) {
+                    long id = cur.getLong(0);
+                    String name = cur.getString(1);
+                    long size = cur.getLong(2);
+                    long mod = cur.getLong(3);
+                    if (name == null || name.startsWith(".")) continue;
+                    Uri u = ContentUris.withAppendedId(files, id);
+                    if (seen.contains(u.toString())) continue;
+                    seen.add(u.toString());
+                    JSONObject o = new JSONObject();
+                    o.put("uri", u.toString());
+                    o.put("name", name);
+                    o.put("size", size);
+                    o.put("mime", mimeOf(name));
+                    o.put("at", mod > 0 ? mod * 1000L : System.currentTimeMillis());
+                    arr.put(o);
+                }
+                cur.close();
+            }
+        } catch (Exception ignored) {
+        }
+        if (arr.length() == 0) {
+            try {
+                File ext = Environment.getExternalStorageDirectory();
+                walkForDocs(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), arr, seen, 0);
+                walkForDocs(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), arr, seen, 0);
+                walkForDocs(new File(ext, "WhatsApp/Media/WhatsApp Documents"), arr, seen, 0);
+                walkForDocs(new File(ext, "Telegram/Telegram Documents"), arr, seen, 0);
+            } catch (Exception ignored) {
+            }
+        }
+        return arr.toString();
+    }
+
+    private void walkForDocs(File dir, JSONArray arr, java.util.HashSet<String> seen, int depth) {
+        if (dir == null || depth > 6 || arr.length() >= 500) return;
+        File[] list = dir.listFiles();
+        if (list == null) return;
+        for (File f : list) {
+            if (arr.length() >= 500) return;
+            if (f.isDirectory()) {
+                walkForDocs(f, arr, seen, depth + 1);
+                continue;
+            }
+            String n = f.getName().toLowerCase(Locale.US);
+            if (!(n.endsWith(".pdf") || n.endsWith(".doc") || n.endsWith(".docx"))) continue;
+            String uri = Uri.fromFile(f).toString();
+            if (seen.contains(uri)) continue;
+            seen.add(uri);
+            try {
+                JSONObject o = new JSONObject();
+                o.put("uri", uri);
+                o.put("name", f.getName());
+                o.put("size", f.length());
+                o.put("mime", mimeOf(f.getName()));
+                o.put("at", f.lastModified());
+                arr.put(o);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
     private String register(Uri uri) {
         try {
             String token = UUID.randomUUID().toString().replace("-", "");
@@ -371,6 +510,11 @@ public class MainActivity extends Activity {
                     }
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void startScan() {
+            requestScan();
         }
 
         @JavascriptInterface
