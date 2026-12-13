@@ -149,9 +149,9 @@ var App = (function () {
 
   function searchBar() {
     return '<div class="searchwrap"><div class="searchbar">' +
-      '<div class="mic">' + ico('mic') + '</div>' +
-      '<input id="q" placeholder="ابحث باسم الملف أو النص جوه الملف..." oninput="App.onSearch(this.value)">' +
       '<div class="sb-ico">' + ico('search') + '</div>' +
+      '<input id="q" placeholder="ابحث باسم الملف أو النص جوه الملف..." oninput="App.onSearch(this.value)">' +
+      '<div class="mic">' + ico('mic') + '</div>' +
       '</div></div>';
   }
 

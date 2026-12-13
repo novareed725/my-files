@@ -9,6 +9,7 @@ var PdfViewer = (function () {
   var mode = 'read';
   var pages = [];
   var rendered = {};
+  var tasks = {};
   var currentPage = 1;
   var searchTerm = '';
   var observer = null;
@@ -91,8 +92,10 @@ var PdfViewer = (function () {
       if (chip0) chip0.textContent = '1 / ' + doc.numPages;
       buildThumbs();
       setupObserver();
-      renderPage(1);
+      requestAnimationFrame(function () { renderPage(1); });
       stage.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', relayout);
+      setTimeout(relayout, 400);
       if (file.kind === 'pdf' && isFav()) document.getElementById('favbtn').classList.add('on');
     }).catch(function (e) {
       var ld = document.getElementById('pdf-loading');
@@ -127,6 +130,14 @@ var PdfViewer = (function () {
     if (cur && cur.id && !cur.libPath) Native.shareToken(cur.id);
     else if (cur && cur.libPath) Native.shareLibrary(cur.libPath);
     else App.toast('مش قادر أشارك الملف');
+  }
+
+  function relayout() {
+    if (!pdf) return;
+    for (var i = 1; i <= pdf.numPages; i++) rendered[i] = null;
+    renderPage(currentPage);
+    renderPage(Math.max(1, currentPage - 1));
+    renderPage(Math.min(pdf.numPages, currentPage + 1));
   }
 
   function updateSub() {
@@ -186,7 +197,8 @@ var PdfViewer = (function () {
     pdf.getPage(num).then(function (page) {
       var base = page.getViewport({ scale: 1 });
       var stage = document.getElementById('stage');
-      var avail = (stage ? stage.clientWidth : 360) - 24;
+      var avail = (stage && stage.clientWidth > 80 ? stage.clientWidth : 360) - 24;
+      if (avail < 120) avail = 320;
       var fit = Math.min(2.2, Math.max(0.4, avail / base.width)) * scale;
       var vp = page.getViewport({ scale: fit });
       var el = document.getElementById('pg' + num);
@@ -201,17 +213,26 @@ var PdfViewer = (function () {
       }
       var ratio = Math.min(2, window.devicePixelRatio || 1);
       var hv = page.getViewport({ scale: fit * ratio });
-      canvas.width = Math.floor(hv.width);
-      canvas.height = Math.floor(hv.height);
-      canvas.style.width = vp.width + 'px';
-      canvas.style.height = vp.height + 'px';
-      var ctx = canvas.getContext('2d');
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      page.render({ canvasContext: ctx, viewport: hv, background: '#FFFFFF' }).promise.then(function () {
+      if (tasks[num]) {
+        try { tasks[num].cancel(); } catch (e) { }
+      }
+      var off = document.createElement('canvas');
+      off.width = Math.floor(hv.width);
+      off.height = Math.floor(hv.height);
+      var octx = off.getContext('2d');
+      var task = page.render({ canvasContext: octx, viewport: hv, background: '#FFFFFF' });
+      tasks[num] = task;
+      task.promise.then(function () {
+        if (tasks[num] !== task) return;
+        canvas.width = off.width;
+        canvas.height = off.height;
+        canvas.style.width = vp.width + 'px';
+        canvas.style.height = vp.height + 'px';
+        var ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(off, 0, 0);
         paintAnns(num, vp);
-      });
+      }).catch(function () { });
 
       drawText(page, vp, num);
       drawLinks(page, vp, num);
