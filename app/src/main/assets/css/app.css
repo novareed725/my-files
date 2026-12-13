@@ -24,17 +24,17 @@ html, body {
 }
 
 body.theme-dark {
-  --bg: #06070A;
-  --bg-2: #0A0B10;
-  --card: #12141A;
-  --card-2: #0F1116;
-  --line: rgba(255, 255, 255, 0.07);
-  --text: #F8FAFC;
-  --muted: #8A93A6;
+  --bg: #0A1120;
+  --bg-2: #0C1424;
+  --card: #16202F;
+  --card-2: #141D2B;
+  --line: rgba(255, 255, 255, 0.085);
+  --text: #F6F8FC;
+  --muted: #94A2BA;
   --accent: var(--lime);
-  --accent-text: #0A0B10;
-  --chip: #1A1D26;
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --accent-text: #08101B;
+  --chip: #1E293B;
+  --shadow: 0 14px 34px rgba(2, 6, 16, 0.55);
   color: var(--text);
 }
 
@@ -75,6 +75,15 @@ body {
     radial-gradient(120% 60% at 88% -8%, rgba(198, 255, 61, 0.10), transparent 62%),
     radial-gradient(120% 70% at 6% 108%, rgba(139, 92, 246, 0.16), transparent 64%),
     var(--bg);
+}
+body.theme-dark .screen {
+  background:
+    radial-gradient(64% 34% at 92% -6%, rgba(198, 255, 61, 0.30), rgba(198, 255, 61, 0.08) 42%, transparent 64%),
+    radial-gradient(70% 40% at 4% -8%, rgba(139, 92, 246, 0.26), transparent 62%),
+    radial-gradient(120% 46% at 50% 104%, rgba(198, 255, 61, 0.10), rgba(79, 107, 255, 0.06) 40%, transparent 72%),
+    radial-gradient(140% 90% at 50% 46%, rgba(10, 17, 32, 0) 40%, rgba(4, 7, 13, 0.55) 100%),
+    linear-gradient(178deg, #17233A 0%, #0E1728 32%, #0A1220 62%, #060A12 100%);
+  background-color: #0A1120;
 }
 body.theme-light .screen {
   background:
@@ -150,7 +159,16 @@ body.theme-dark .icon-btn { background: #14161D; }
   padding: 8px 10px 8px 14px;
   box-shadow: var(--shadow);
 }
-body.theme-dark .searchbar { background: #14161D; }
+body.theme-dark .searchbar { background: #182233; }
+body.theme-dark .row,
+body.theme-dark .fav-card,
+body.theme-dark .searchbar,
+body.theme-dark .card {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.012));
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 14px 30px rgba(2, 6, 16, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+body.theme-dark .bottomnav { background: color-mix(in srgb, #0A101C 86%, transparent); }
 .searchbar input {
   flex: 1;
   font-size: 14px;
