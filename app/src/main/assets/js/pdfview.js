@@ -200,16 +200,16 @@ var PdfViewer = (function () {
         el.insertBefore(canvas, el.firstChild);
       }
       var ratio = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.floor(vp.width * ratio);
-      canvas.height = Math.floor(vp.height * ratio);
+      var hv = page.getViewport({ scale: fit * ratio });
+      canvas.width = Math.floor(hv.width);
+      canvas.height = Math.floor(hv.height);
       canvas.style.width = vp.width + 'px';
       canvas.style.height = vp.height + 'px';
       var ctx = canvas.getContext('2d');
-      page.render({
-        canvasContext: ctx,
-        viewport: vp,
-        transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null
-      }).promise.then(function () {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      page.render({ canvasContext: ctx, viewport: hv, background: '#FFFFFF' }).promise.then(function () {
         paintAnns(num, vp);
       });
 
