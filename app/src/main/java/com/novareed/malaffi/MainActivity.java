@@ -328,6 +328,7 @@ public class MainActivity extends Activity {
     private void requestScan() {
         if (!hasStorage()) {
             pendingScan = true;
+            eval("window.__scanDenied && window.__scanDenied();");
             ensureStorage();
             return;
         }

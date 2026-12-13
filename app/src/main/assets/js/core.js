@@ -614,6 +614,10 @@ var App = (function () {
     } catch (e) { toast('مش قادر أفحص الجهاز'); }
   }
 
+  window.__scanDenied = function () {
+    toast('محتاج تسمح لمَلَفّي بالوصول للملفات عشان يستوردها لوحده');
+  };
+
   window.__scanResult = function (payload) {
     var list = [];
     try { list = typeof payload === 'string' ? JSON.parse(payload) : payload; } catch (e) { list = []; }
