@@ -21,8 +21,8 @@
   App.state.recents[3].at = now - 50 * 3600 * 1000;
 
   App.state.favs = [
-    fav('ميزانية 2027.xlsx', 18 * 1024, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
-    fav('عقد الشقة.pdf', 2.4 * 1024 * 1024, 'application/pdf')
+    fav('عقد الشقة.pdf', 2.4 * 1024 * 1024, 'application/pdf'),
+    fav('ميزانية 2027.xlsx', 18 * 1024, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
   ];
 
   if (s === 'light') {

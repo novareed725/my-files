@@ -136,13 +136,13 @@ var App = (function () {
 
   function header() {
     return '<div class="topbar">' +
-      '<div class="head-actions">' +
-      '<div class="icon-btn" onclick="App.mainMenu()">' + ico('more') + '</div>' +
-      '<div class="icon-btn" onclick="App.focusSearch()">' + ico('search') + '</div>' +
-      '</div>' +
       '<div class="brand">' +
-      '<div class="brand-text"><div class="brand-name">مَلَفّي</div><div class="brand-sub">مكتبتك في جيبك</div></div>' +
       '<div class="logo">' + ico('logo') + '</div>' +
+      '<div class="brand-text"><div class="brand-name">مَلَفّي</div><div class="brand-sub">مكتبتك في جيبك</div></div>' +
+      '</div>' +
+      '<div class="head-actions">' +
+      '<div class="icon-btn" onclick="App.focusSearch()">' + ico('search') + '</div>' +
+      '<div class="icon-btn" onclick="App.mainMenu()">' + ico('more') + '</div>' +
       '</div>' +
       '</div>';
   }
@@ -166,7 +166,7 @@ var App = (function () {
       favsHtml = '<div class="section-head"><div class="section-link" onclick="App.go(\'favs\')">الكل ‹</div><div class="section-title">المفضلة</div></div>' +
         '<div class="favs">' + state.favs.slice(0, 8).map(function (f, i) {
           var k = kindOf(f.mime, f.name);
-          return '<div class="fav-card' + (i === 1 ? ' sel' : '') + '" onclick="App.openFav(' + i + ')">' +
+          return '<div class="fav-card' + (i === 0 ? ' sel' : '') + '" onclick="App.openFav(' + i + ')">' +
             '<div class="tile ' + k + '">' + ico(k) + '</div>' +
             '<div class="fav-name">' + esc(f.name) + '</div>' +
             '<div class="fav-meta">' + (f.size ? sizeText(f.size) + ' • ' : '') + (k === 'pdf' ? 'PDF' : k === 'doc' ? 'DOCX' : k === 'xls' ? 'XLSX' : k === 'img' ? 'صورة' : 'نص') + '</div>' +
@@ -215,11 +215,12 @@ var App = (function () {
     if (!html) html = '<div class="empty"><b>المكتبة فاضية</b>الملفات اللي تعملها أو تعدلها في التطبيق بتتحفظ هنا.</div>';
 
     return '<div class="screen">' +
-      '<div class="topbar"><div class="head-actions">' +
-      '<div class="icon-btn" onclick="App.newFolder()">' + ico('plus') + '</div>' +
+      '<div class="topbar"><div class="brand"><div class="logo">' + ico('folder') + '</div><div class="brand-text"><div class="brand-name">الملفات</div><div class="brand-sub">' +
+      (state.libPath ? esc(state.libPath) : 'مكتبة التطبيق') + '</div></div></div>' +
+      '<div class="head-actions">' +
       '<div class="icon-btn" onclick="App.pickToLibrary()">' + ico('open') + '</div>' +
-      '</div><div class="brand"><div class="brand-text"><div class="brand-name">الملفات</div><div class="brand-sub">' +
-      (state.libPath ? esc(state.libPath) : 'مكتبة التطبيق') + '</div></div><div class="logo">' + ico('folder') + '</div></div></div>' +
+      '<div class="icon-btn" onclick="App.newFolder()">' + ico('plus') + '</div>' +
+      '</div></div>' +
       '<div class="scroll" style="padding-top:8px">' +
       (state.libPath ? '<div class="pill-row"><div class="pill" onclick="App.upFolder()">‹ رجوع</div></div>' : '') +
       '<div class="rows">' + html + '</div></div>' + navBar('files') + '</div>';
@@ -229,15 +230,15 @@ var App = (function () {
     var rows = state.favs.length ? state.favs.map(function (f, i) { return fileRow(f, { idx: i, list: 'favs' }); }).join('')
       : '<div class="empty"><b>مفيش مفضلة</b>من قائمة أي ملف اختار «ضيف للمفضلة» وهتلاقيه هنا.</div>';
     return '<div class="screen">' +
-      '<div class="topbar"><div class="head-actions"><div class="icon-btn" onclick="App.go(\'home\')">' + ico('home') + '</div></div>' +
-      '<div class="brand"><div class="brand-text"><div class="brand-name">المفضلة</div><div class="brand-sub">الملفات اللي بترجع لها كتير</div></div><div class="logo">' + ico('star') + '</div></div></div>' +
+      '<div class="topbar"><div class="brand"><div class="logo">' + ico('star') + '</div><div class="brand-text"><div class="brand-name">المفضلة</div><div class="brand-sub">الملفات اللي بترجع لها كتير</div></div></div>' +
+      '<div class="head-actions"><div class="icon-btn" onclick="App.go(\'home\')">' + ico('home') + '</div></div></div>' +
       '<div class="scroll" style="padding-top:10px"><div class="rows">' + rows + '</div></div>' + navBar('favs') + '</div>';
   }
 
   function renderSettings() {
     var dark = state.theme === 'dark';
     return '<div class="screen">' +
-      '<div class="topbar"><div class="head-actions"></div><div class="brand"><div class="brand-text"><div class="brand-name">الإعدادات</div><div class="brand-sub">مَلَفّي 1.0.0</div></div><div class="logo">' + ico('settings') + '</div></div></div>' +
+      '<div class="topbar"><div class="brand"><div class="logo">' + ico('settings') + '</div><div class="brand-text"><div class="brand-name">الإعدادات</div><div class="brand-sub">مَلَّفي 1.0.0</div></div></div><div class="head-actions"></div></div>' +
       '<div class="scroll" style="padding-top:12px">' +
       '<div class="set-card">' +
       '<div class="set-row" onclick="App.toggleTheme()"><div class="switch ' + (dark ? 'on' : '') + '"><i></i></div>' +
