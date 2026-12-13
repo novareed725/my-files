@@ -21,6 +21,7 @@ var DocViewer = (function () {
   var root = null;
 
   function src(file) {
+    if (file.demoUrl) return fetch(file.demoUrl).then(function (r) { return r.arrayBuffer(); });
     if (file.libPath && file.b64) return Promise.resolve(b64decode(file.b64).buffer);
     return fetch('https://malaffi.local/file/' + file.id).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);

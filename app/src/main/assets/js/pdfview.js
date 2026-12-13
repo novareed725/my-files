@@ -19,6 +19,7 @@ var PdfViewer = (function () {
   }
 
   function source(cur) {
+    if (cur.demoUrl) return { url: cur.demoUrl };
     if (cur.libPath && cur.b64) {
       var bin = atob(cur.b64);
       var arr = new Uint8Array(bin.length);
